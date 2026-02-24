@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>WebP Quick Export</title>
+  <style id="custom-fonts"></style>
+  <style>
+    :root {
+      --bg-color: #ffffff;
+      --surface-color: #ffffff;
+      --primary-color: #18181b;
+      --primary-hover: #27272a;
+      --secondary-color: #f4f4f5;
+      --text-color: #09090b;
+      --text-muted: #71717a;
+      --border-color: #e4e4e7;
+      --font-main: 'Startup-Regular', -apple-system, sans-serif;
+      --font-bold: 'Startup-Bold', sans-serif;
+      --font-script: 'Crustaceans-Signature', cursive;
+      --btn-height: 40px;
+      --radius-xl: 20px;
+      --radius-lg: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-main);
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .plugin-window {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .content {
+      flex: 1;
+      padding: 32px 24px 16px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    #screen-default.screen {
+      overflow: hidden;
+      /* Prevent scrolling on home */
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      animation: fadeIn 0.3s ease-out;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    h1 {
+      font-family: var(--font-bold);
+      font-size: 26px;
+      margin: 0 0 12px 0;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      max-width: 90%;
+    }
+
+    h1 span {
+      color: #a1a1aa;
+      font-weight: normal;
+    }
+
+    .clear-link {
+      font-family: var(--font-main);
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-decoration: underline;
+      transition: color 0.2s;
+      margin-left: auto;
+    }
+
+    .clear-link:hover {
+      color: #ef4444;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    /* Step Indicator */
+    .step-indicator {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .step-dot {
+      height: 4px;
+      width: 32px;
+      background: #f4f4f5;
+      border-radius: 2px;
+      transition: background 0.3s;
+    }
+
+    .step-dot.active {
+      background: #18181b;
+    }
+
+    /* Container / Bucket */
+    .bucket-area {
+      flex: 1;
+      background: #ffffff;
+      border: 1px dashed var(--border-color);
+      border-radius: var(--radius-xl);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 16px;
+    }
+
+    .bucket-area:hover {
+      border-color: #a1a1aa;
+      background: #fafafb;
+    }
+
+    #lottie-upload {
+      width: 108px;
+      height: 108px;
+      margin-bottom: 16px;
+    }
+
+    .bucket-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+      max-width: 280px;
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      /* Increased gap for better distribution */
+      width: 100%;
+      padding: 18px 18px 24px 0;
+      /* Aligned left, tighter right margin for overlap */
+    }
+
+    .scroll-container {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      /* No horizontal scroll */
+      min-height: 0;
+    }
+
+    .screen-header {
+      flex-shrink: 0;
+      background: var(--bg-color);
+      z-index: 20;
+    }
+
+    .image-card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 0.85;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 0px;
+      /* No overflow hidden here to allow button overlap */
+    }
+
+    .card-content {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      /* Clicks card content, but NOT the button */
+      z-index: 1;
+    }
+
+    .card-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #fafafb;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      z-index: 0;
+    }
+
+    .folder-glass-wrapper {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 60%;
+      z-index: 2;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .folder-glass-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(24, 24, 27, 0.75);
+      /* Real premium dark glass */
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      -webkit-mask-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 208" preserveAspectRatio="none"><path d="M0 30C0 21.1634 7.16344 14 16 14H113.033C115.638 14 118.204 13.3639 120.507 12.1471L139.993 1.85291C142.296 0.636054 144.862 0 147.467 0H208C216.837 0 224 7.16344 224 16V192C224 200.837 216.837 208 208 208H16C7.16345 208 0 200.837 0 192V30Z" fill="black"/></svg>');
+      mask-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 208" preserveAspectRatio="none"><path d="M0 30C0 21.1634 7.16344 14 16 14H113.033C115.638 14 118.204 13.3639 120.507 12.1471L139.993 1.85291C142.296 0.636054 144.862 0 147.467 0H208C216.837 0 224 7.16344 224 16V192C224 200.837 216.837 208 208 208H16C7.16345 208 0 200.837 0 192V30Z" fill="black"/></svg>');
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      -webkit-mask-position: bottom;
+      mask-position: bottom;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .image-preview-wrapper {
+      position: absolute;
+      top: 28px;
+      /* 28px space from top (20px + 8px extra) */
+      width: 80%;
+      height: 60%;
+      z-index: 1;
+      /* Behind glass, on card */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Fixed Top Spacing */
+    /* Preservation for any future animation needs */
+
+    .image-preview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 6px;
+      transform: rotate(-21deg);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+    }
+
+    .image-name {
+      position: relative;
+      z-index: 3;
+      font-family: 'Startup-Medium', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      max-width: 80%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
+      margin-bottom: 15px;
+      /* Pushed down a bit as requested */
+    }
+
+    .remove-btn {
+      position: absolute;
+      top: -16px;
+      right: -16px;
+      width: 34px;
+      height: 34px;
+      background: #ef4444;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      z-index: 100;
+      /* Ensure it's above everything */
+      border: 3px solid white;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      transition: transform 0.1s;
+    }
+
+    .remove-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .remove-btn:active {
+      transform: scale(0.95);
+    }
+
+    .add-card {
+      position: relative;
+      background: #ffffff;
+      border: 1px dashed var(--border-color);
+      border-radius: 12px;
+      aspect-ratio: 0.85;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .plus-btn {
+      width: 32px;
+      height: 32px;
+      border: 1px dashed #a1a1aa;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      /* 12px from bottom */
+      color: #a1a1aa;
+    }
+
+    .file-count-text {
+      text-align: center;
+      font-size: 15px;
+      color: #a1a1aa;
+      margin-bottom: 12px;
+      /* 12px above button */
+      font-family: var(--font-main);
+      z-index: 10;
+    }
+
+    .file-count-text span.count {
+      color: #18181b;
+      font-family: 'Startup-Medium', sans-serif;
+    }
+
+    /* Quality */
+    .quality-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .quality-label-top {
+      font-family: 'Startup-Semibold', sans-serif;
+      font-size: 18px;
+      color: var(--text-color);
+      margin: 0;
+    }
+
+    .slider-wrapper {
+      width: 100%;
+      padding: 0 16px;
+      position: relative;
+      margin: 20px 0;
+    }
+
+    .slider-container {
+      position: relative;
+      width: 100%;
+      height: 32px;
+      /* Taller to contain handle */
+      background: #f4f4f5;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      /* To contain the track fill */
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.15);
+      /* Inner shadow for 3D effect */
+      border: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .slider-track-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      background: #18181b;
+      border-radius: 999px;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .slider-input {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      -webkit-appearance: none;
+      appearance: none;
+      z-index: 3;
+      margin: 0;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .slider-input::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      background: #ffffff;
+      border: 0.5px solid #e4e4e7;
+      border-radius: 50%;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2), inset 0 -2px 2px rgba(0, 0, 0, 0.05);
+      /* Subtle 3D handle */
+      cursor: pointer;
+      position: relative;
+      z-index: 4;
+    }
+
+    .slider-tooltip {
+      position: absolute;
+      top: -36px;
+      transform: translateX(-50%);
+      background: #3f3f46;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: var(--font-bold);
+      pointer-events: none;
+      z-index: 4;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .slider-wrapper:hover .slider-tooltip,
+    .slider-input:active+.slider-tooltip,
+    /* Won't work with current HTML structure easily, using CSS below instead */
+    .slider-wrapper:active .slider-tooltip {
+      opacity: 1;
+    }
+
+    .slider-tooltip::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 5px solid #3f3f46;
+    }
+
+    .quality-hint {
+      font-size: 14px;
+      color: #18181b;
+      font-family: 'Startup-Medium', sans-serif;
+      text-align: center;
+      margin: 0;
+    }
+
+    .note-section {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .note-title {
+      font-family: 'Startup-Medium', sans-serif;
+      font-size: 16px;
+      color: var(--text-color);
+      margin-bottom: 12px;
+    }
+
+    .note-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Conversion / Progress */
+    .progress-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      width: 100%;
+    }
+
+    .progress-wrapper {
+      width: 100%;
+      padding: 0 16px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 32px;
+      background: #f4f4f5;
+      border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.15);
+      border: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    #progress-bar {
+      height: 100%;
+      background: #18181b;
+      border-radius: 999px;
+      transition: width 0.3s ease-out;
+    }
+
+    .progress-val {
+      font-family: 'Startup-Medium', sans-serif;
+      font-size: 18px;
+      color: var(--text-color);
+      margin: 0;
+    }
+
+    .footer {
+      padding: 0 24px 24px 24px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .btn {
+      height: var(--btn-height);
+      border-radius: 999px;
+      border: none;
+      font-family: 'Startup-Medium', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary-color);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: #18181b;
+      border: 1px solid #e4e4e7;
+    }
+
+    .btn-primary:disabled {
+      background: #f4f4f5;
+      color: #a1a1aa;
+      cursor: not-allowed;
+    }
+
+    .signature {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    .signature .msg {
+      font-family: 'Startup-Light', sans-serif;
+      font-size: 13px;
+      color: #71717a;
+      letter-spacing: 0.02em;
+    }
+
+    .success-badge {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 24px 0;
+      font-family: 'Startup-Medium', sans-serif;
+      font-size: 15px;
+      color: #09090b;
+    }
+
+    .success-badge #lottie-success-mini {
+      width: 28px;
+      height: 28px;
+    }
+
+    .signature .author {
+      font-family: var(--font-script);
+      font-size: 20px;
+      color: #18181b;
+      text-decoration: none;
+      margin-top: 8px;
+      /* 8px gap as requested */
+    }
+
+    /* Results Table */
+    .results-container {
+      flex: 1;
+      overflow-y: auto;
+      margin-top: 24px;
+      width: 100%;
+    }
+
+    .results-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13px;
+    }
+
+    .results-table thead tr {
+      background: #18181b;
+      color: #ffffff;
+    }
+
+    .results-table th {
+      padding: 12px 16px;
+      text-align: left;
+      font-family: 'Startup-Medium', sans-serif;
+      font-weight: 500;
+    }
+
+    .results-table th:first-child {
+      border-radius: 8px 0 0 8px;
+    }
+
+    .results-table th:last-child {
+      border-radius: 0 8px 8px 0;
+    }
+
+    .results-table th:not(:first-child) {
+      text-align: right;
+    }
+
+    .results-table td {
+      padding: 16px;
+      border-bottom: 1px solid #f4f4f5;
+      color: #18181b;
+    }
+
+    .results-table td:not(:first-child) {
+      text-align: right;
+      color: #71717a;
+    }
+
+    .results-table td.saved-val {
+      color: #10a37f;
+      font-family: 'Startup-Bold', sans-serif;
+    }
+
+    .total-reduction {
+      margin: 40px 0;
+      text-align: center;
+      font-family: 'Startup-Medium', sans-serif;
+      font-size: 16px;
+      /* Reduced by 2px */
+      color: #18181b;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="plugin-window">
+    <div class="content">
+      <!-- Screen 1: Default -->
+      <div id="screen-default" class="screen active">
+        <h1><span>Upload or</span> Select one or more image layers.</h1>
+        <div class="step-indicator">
+          <div class="step-dot active"></div>
+          <div class="step-dot"></div>
+          <div class="step-dot"></div>
+        </div>
+        <div id="upload-trigger" class="bucket-area">
+          <div id="lottie-upload"></div>
+          <p class="bucket-desc">Select image layers in your canvas or upload files from your computer to convert them.
+          </p>
+        </div>
+      </div>
+
+      <div id="screen-selection" class="screen">
+        <div class="screen-header">
+          <div class="header-row">
+            <h1>Ready to convert.</h1>
+            <div id="clear-all" class="clear-link" title="Deselect all items">Clear All</div>
+          </div>
+          <div class="step-indicator">
+            <div class="step-dot active"></div>
+            <div class="step-dot active"></div>
+            <div class="step-dot"></div>
+          </div>
+        </div>
+        <div class="scroll-container" style="overflow-x: visible;">
+          <div class="image-grid" id="image-grid"></div>
+        </div>
+      </div>
+
+      <!-- Screen 3: Quality -->
+      <div id="screen-quality" class="screen">
+        <div class="screen-header">
+          <h1>Manage the Export Quality</h1>
+          <div class="step-indicator">
+            <div class="step-dot active"></div>
+            <div class="step-dot active"></div>
+            <div class="step-dot active"></div>
+          </div>
+        </div>
+
+        <div class="quality-container">
+          <p class="quality-label-top">Output Quality:</p>
+
+          <div class="slider-wrapper">
+            <div id="slider-tooltip" class="slider-tooltip">75%</div>
+            <div class="slider-container">
+              <div id="slider-track-fill" class="slider-track-fill" style="width: 75%;"></div>
+              <input type="range" id="quality-slider" class="slider-input" min="5" max="100" value="75">
+            </div>
+          </div>
+
+          <p id="quality-hint" class="quality-hint">75% - Balanced (Recommended)</p>
+        </div>
+
+        <div class="note-section">
+          <p class="note-title">Quick note!</p>
+          <p class="note-desc">Files will download to your computer after conversion</p>
+        </div>
+      </div>
+
+      <!-- Screen 4: Conversion -->
+      <div id="screen-conversion" class="screen">
+        <div class="screen-header">
+          <h1>Converting Images...</h1>
+        </div>
+
+        <div class="progress-container">
+          <div id="lottie-processing" style="width: 120px; height: 120px; display: none;"></div>
+          <div class="progress-wrapper">
+            <div class="progress-track">
+              <div id="progress-bar" style="width: 0%;"></div>
+            </div>
+          </div>
+          <div id="progress-percent" class="progress-val">0%</div>
+        </div>
+
+        <div class="note-section">
+          <p class="note-title">Quick note!</p>
+          <p class="note-desc">Files will download to your computer after conversion</p>
+        </div>
+      </div>
+
+      <!-- Screen 5: Complete -->
+      <div id="screen-complete" class="screen" style="padding-top: 32px;">
+        <div class="screen-header">
+          <h1 style="text-align: center; max-width: 100%;" id="complete-title">Conversion Complete!</h1>
+          <p style="text-align: center; color: #71717a; margin: 0 auto; max-width: 280px; line-height: 1.5;"
+            id="complete-subtitle">Your images are now optimized for your website.</p>
+        </div>
+
+        <div class="results-container">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Original</th>
+                <th>WebP</th>
+                <th>Saved</th>
+              </tr>
+            </thead>
+            <tbody id="results-body"></tbody>
+          </table>
+        </div>
+
+        <div id="results-summary" class="total-reduction">
+          Total Size Reduced by 0%
+        </div>
+
+        <div id="success-indicator" class="hidden">
+          <div class="success-badge">
+            <div id="lottie-success-mini"></div>
+            <span>File Downloaded!</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="screen-downloaded" class="screen">
+        <div id="lottie-success" style="width: 100px; height: 100px; margin: 0 auto 24px;"></div>
+        <h1 style="text-align: center;">Exported!</h1>
+        <p style="text-align: center; color: #10a37f; font-family: var(--font-bold); font-size: 16px;">File Downloaded
+          Successfully</p>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div id="file-count" class="file-count-text hidden">0 Files Uploaded</div>
+      <button id="primary-btn" class="btn btn-primary" disabled>Continue</button>
+      <input type="file" id="file-input" class="hidden" multiple accept=".png,.jpg,.jpeg,.webp">
+      <div class="signature">
+        <div class="msg">Built with love 🖤.</div>
+        <a href="https://x.com/dbrightmac" target="_blank" class="author">Brightmac</a>
+      </div>
+    </div>
+  </div>
+  </div>
+</body>
+
+</html>
